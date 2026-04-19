@@ -4,6 +4,7 @@ import argparse
 import math
 from PIL import Image, ImageDraw, ImageFont, ImageStat
 
+
 # === PARSING LOGIC ===
 def parse_capstone_data(input_text):
     """
@@ -25,7 +26,9 @@ def parse_capstone_data(input_text):
 
     def save_current():
         nonlocal current_capstone
-        if current_capstone and (current_capstone['center'] or current_capstone['corners']):
+        if current_capstone and (
+            current_capstone["center"] or current_capstone["corners"]
+        ):
             capstones.append(current_capstone)
         current_capstone = None
 
@@ -40,7 +43,7 @@ def parse_capstone_data(input_text):
             save_current()
             in_capstone_block = True
             c_id = int(header_match.group(1))
-            current_capstone = {'id': c_id, 'center': None, 'corners': []}
+            current_capstone = {"id": c_id, "center": None, "corners": []}
             continue
 
         if not in_capstone_block or current_capstone is None:
@@ -49,16 +52,17 @@ def parse_capstone_data(input_text):
         center_match = center_pattern.search(line)
         if center_match:
             x, y = int(center_match.group(1)), int(center_match.group(2))
-            current_capstone['center'] = (x, y)
+            current_capstone["center"] = (x, y)
             continue
 
         corner_match = corner_pattern.search(line)
         if corner_match:
             x, y = int(corner_match.group(2)), int(corner_match.group(3))
-            current_capstone['corners'].append((x, y))
+            current_capstone["corners"].append((x, y))
 
     save_current()
     return capstones
+
 
 # === COLOR LOGIC ===
 def get_adaptive_color(image, x, y):
@@ -71,10 +75,12 @@ def get_adaptive_color(image, x, y):
     stat = ImageStat.Stat(crop)
 
     bg = stat.mean[:3]
-    if len(bg) < 3: bg = (bg[0], bg[0], bg[0])
+    if len(bg) < 3:
+        bg = (bg[0], bg[0], bg[0])
 
-    dist_green = math.sqrt((bg[0]-0)**2 + (bg[1]-255)**2 + (bg[2]-0)**2)
+    dist_green = math.sqrt((bg[0] - 0) ** 2 + (bg[1] - 255) ** 2 + (bg[2] - 0) ** 2)
     return (255, 0, 255) if dist_green < 100 else (0, 255, 0)
+
 
 # === COLLISION DETECTION ===
 def rects_intersect(r1, r2):
@@ -83,6 +89,7 @@ def rects_intersect(r1, r2):
     Rect format: (min_x, min_y, max_x, max_y)
     """
     return not (r1[2] < r2[0] or r1[0] > r2[2] or r1[3] < r2[1] or r1[1] > r2[3])
+
 
 def is_position_safe(candidate_rect, forbidden_zones, image_size):
     """
@@ -101,6 +108,7 @@ def is_position_safe(candidate_rect, forbidden_zones, image_size):
         if rects_intersect(candidate_rect, zone):
             return False
     return True
+
 
 def draw_label_smart(draw_ctx, cap_id, corners, font, forbidden_zones, image_size):
     label = f"#{cap_id}"
@@ -126,10 +134,10 @@ def draw_label_smart(draw_ctx, cap_id, corners, font, forbidden_zones, image_siz
     # 5. Top-Left (Inside - Last resort)
 
     candidates = [
-        (c_min_x, c_min_y - text_h - margin),           # Above-Left
+        (c_min_x, c_min_y - text_h - margin),  # Above-Left
         (c_max_x - text_w, c_min_y - text_h - margin),  # Above-Right
-        (c_min_x, c_max_y + margin),                    # Below-Left
-        (c_max_x - text_w, c_max_y + margin)            # Below-Right
+        (c_min_x, c_max_y + margin),  # Below-Left
+        (c_max_x - text_w, c_max_y + margin),  # Below-Right
     ]
 
     chosen_rect = None
@@ -155,6 +163,7 @@ def draw_label_smart(draw_ctx, cap_id, corners, font, forbidden_zones, image_siz
     # Add new text area to forbidden zones so future texts don't overlap it
     forbidden_zones.append(chosen_rect)
 
+
 # === MAIN PROCESS ===
 def process_image(input_path, output_path, capstones):
     try:
@@ -178,32 +187,36 @@ def process_image(input_path, output_path, capstones):
             forbidden_zones = []
 
             for cap in capstones:
-                if cap['corners']:
-                    pts = [(x * scale, y * scale) for x, y in cap['corners']]
+                if cap["corners"]:
+                    pts = [(x * scale, y * scale) for x, y in cap["corners"]]
                     xs = [p[0] for p in pts]
                     ys = [p[1] for p in pts]
                     # Store (min_x, min_y, max_x, max_y)
                     # Add a tiny buffer (2px) to make sure text doesn't touch lines
-                    bbox = (min(xs)-2, min(ys)-2, max(xs)+2, max(ys)+2)
+                    bbox = (min(xs) - 2, min(ys) - 2, max(xs) + 2, max(ys) + 2)
                     forbidden_zones.append(bbox)
 
             # 2. Draw Geometry (Rectangles & Dots)
             for cap in capstones:
-                if cap['corners']:
-                    pts = [(x * scale, y * scale) for x, y in cap['corners']]
+                if cap["corners"]:
+                    pts = [(x * scale, y * scale) for x, y in cap["corners"]]
                     draw.polygon(pts, outline=(255, 0, 0), width=1)
 
-                if cap['center']:
-                    cx, cy = cap['center']
+                if cap["center"]:
+                    cx, cy = cap["center"]
                     sx, sy = cx * scale, cy * scale
                     color = get_adaptive_color(scaled_img, sx, sy)
-                    draw.ellipse((sx-1, sy-1, sx+1, sy+1), fill=color, outline=None)
+                    draw.ellipse(
+                        (sx - 1, sy - 1, sx + 1, sy + 1), fill=color, outline=None
+                    )
 
             # 3. Draw Labels (Smart Placement)
             for cap in capstones:
-                if cap['corners']:
-                    scaled_corners = [(x * scale, y * scale) for x, y in cap['corners']]
-                    draw_label_smart(draw, cap['id'], scaled_corners, font, forbidden_zones, new_size)
+                if cap["corners"]:
+                    scaled_corners = [(x * scale, y * scale) for x, y in cap["corners"]]
+                    draw_label_smart(
+                        draw, cap["id"], scaled_corners, font, forbidden_zones, new_size
+                    )
 
             scaled_img.save(output_path)
             print(f"Saved: {output_path}")
@@ -211,6 +224,7 @@ def process_image(input_path, output_path, capstones):
     except Exception as e:
         print(f"Error processing image: {e}")
         sys.exit(1)
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -232,6 +246,7 @@ def main():
         print("Warning: No capstones found.")
 
     process_image(args.input, args.output, capstones)
+
 
 if __name__ == "__main__":
     main()
