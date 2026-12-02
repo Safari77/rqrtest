@@ -5,9 +5,9 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use rqrr::prepare::{BasicImageBuffer, PreparationConfig};
-use rqrr::DeQRError;
-use rqrr::PreparedImage;
+use rrmqr::prepare::{BasicImageBuffer, PreparationConfig};
+use rrmqr::DeQRError;
+use rrmqr::PreparedImage;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -74,7 +74,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
 
     if args.nodebug {
-        rqrr::debug::disable_debug();
+        rrmqr::debug::disable_debug();
     }
     if let Some(bias) = args.rgb_bias
         && bias.iter().any(|&v| !(0.0..=1.0).contains(&v)) {
